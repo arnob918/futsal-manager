@@ -1,8 +1,7 @@
-import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { Calendar, Clock, MapPin, Users, Wallet } from "lucide-react";
 
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { shortDate, shortDateTime } from "@/lib/format";
 import { Money } from "@/components/Money";
@@ -165,7 +164,7 @@ function HistoryList({
 }
 
 export default async function Dashboard() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   const userId = (session?.user as any)?.id as string;
 
   const [user, upcoming, pastMatches] = await Promise.all([

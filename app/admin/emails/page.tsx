@@ -1,13 +1,12 @@
 import { prisma } from "@/lib/db";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import EmailForm from "./EmailForm";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default async function AdminEmails() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session || (session.user as any).role !== "ADMIN") {
     redirect("/");
   }

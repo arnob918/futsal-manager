@@ -33,9 +33,7 @@ export type Transaction = {
     | "FUND_TOPUP"
     | "MATCH_PAYER_CREDIT"
     | "MATCH_PARTICIPANT_DEBIT";
-  matchId: string | null;
   match: {
-    id: string;
     date: string;
     location: string | null;
   } | null;

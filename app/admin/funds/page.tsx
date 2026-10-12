@@ -1,8 +1,7 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import ActionButtons from "./ActionButtons";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getInitials, prettyDateTime } from "@/lib/format";
 import { Money } from "@/components/Money";
@@ -11,14 +10,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default async function AdminFunds() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session || (session.user as any).role !== "ADMIN") {
     redirect("/");
   }
 
   const pending = await prisma.fundRequest.findMany({
     where: { status: "PENDING" },
-    include: { user: true },
+    include: { user: { select: { name: true, email: true, image: true } } },
     orderBy: { createdAt: "asc" },
   });
 

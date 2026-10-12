@@ -34,8 +34,7 @@ type User = {
   email: string | null;
   image: string | null;
   balance: number;
-  participations: any[];
-  transactions: any[];
+  _count: { participations: number; transactions: number };
 };
 
 type SortField = "name" | "email" | "matches" | "transactions" | "balance";
@@ -81,9 +80,9 @@ export default function UsersTable({ initialUsers }: { initialUsers: User[] }) {
         case "email":
           return dir * (a.email || "").localeCompare(b.email || "");
         case "matches":
-          return dir * (a.participations.length - b.participations.length);
+          return dir * (a._count.participations - b._count.participations);
         case "transactions":
-          return dir * (a.transactions.length - b.transactions.length);
+          return dir * (a._count.transactions - b._count.transactions);
         case "balance":
           return dir * ((a.balance ?? 0) - (b.balance ?? 0));
         default:
@@ -173,8 +172,8 @@ export default function UsersTable({ initialUsers }: { initialUsers: User[] }) {
               </div>
 
               <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
-                <span>{user.participations.length} matches</span>
-                <span>{user.transactions.length} txns</span>
+                <span>{user._count.participations} matches</span>
+                <span>{user._count.transactions} txns</span>
                 <span className="font-medium">
                   <Money amount={user.balance ?? 0} tone="sign" />
                 </span>
@@ -265,10 +264,10 @@ export default function UsersTable({ initialUsers }: { initialUsers: User[] }) {
                     {user.email ?? "—"}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
-                    {user.participations.length}
+                    {user._count.participations}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
-                    {user.transactions.length}
+                    {user._count.transactions}
                   </TableCell>
                   <TableCell className="text-right font-medium">
                     <Money amount={user.balance ?? 0} tone="sign" />

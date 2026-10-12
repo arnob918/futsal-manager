@@ -1,7 +1,6 @@
 // app/(dashboard)/funds/page.tsx
 import { requestFund } from "@/app/(actions)/fundActions";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import FundsView from "./FundsView";
 import { revalidatePath } from "next/cache";
@@ -9,21 +8,27 @@ import { revalidatePath } from "next/cache";
 const CHANNELS = ["Bank", "Bkash", "Cash", "Other"] as const;
 
 export default async function Funds() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   const userId = (session?.user as any)?.id as string;
 
-  // Fetch fund requests
-  const requests = await prisma.fundRequest.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-  });
-
-  // Fetch all transactions for the user
-  const transactions = await prisma.transaction.findMany({
-    where: { userId },
-    include: { match: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const [requests, transactions] = await Promise.all([
+    prisma.fundRequest.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.transaction.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        createdAt: true,
+        amount: true,
+        memo: true,
+        kind: true,
+        match: { select: { date: true, location: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
 
   const initialRequests = requests.map((r) => ({
     ...r,
@@ -37,7 +42,6 @@ export default async function Funds() {
       ? {
           ...t.match,
           date: t.match.date.toISOString(),
-          createdAt: t.match.createdAt.toISOString(),
         }
       : null,
   }));

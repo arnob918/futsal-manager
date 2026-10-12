@@ -34,7 +34,7 @@ export async function sendEmailAction(data: {
       },
     });
 
-    const { enqueueEmail, processQueue } = await import("@/lib/queue");
+    const { enqueueEmail, processQueueAfterResponse } = await import("@/lib/queue");
 
     const results = await Promise.allSettled(
       users.map((u) =>
@@ -48,7 +48,7 @@ export async function sendEmailAction(data: {
     );
 
     // Trigger processing
-    processQueue().catch(console.error);
+    processQueueAfterResponse();
 
     const failed = results.filter((r) => r.status === "rejected").length;
     const succeeded = results.length - failed;
@@ -87,7 +87,7 @@ export async function sendNegativeBalanceEmailAction(userIds: string[]) {
       },
     });
 
-    const { enqueueEmail, processQueue } = await import("@/lib/queue");
+    const { enqueueEmail, processQueueAfterResponse } = await import("@/lib/queue");
 
     const results = await Promise.allSettled(
       users.map((u) => {
@@ -107,7 +107,7 @@ export async function sendNegativeBalanceEmailAction(userIds: string[]) {
     );
 
     // Trigger processing
-    processQueue().catch(console.error);
+    processQueueAfterResponse();
 
     const failed = results.filter((r) => r.status === "rejected").length;
     const succeeded = results.length - failed;

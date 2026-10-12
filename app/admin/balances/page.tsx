@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/db";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import UsersTable from "./UsersTable";
 import SendAllButton from "./SendAllButton";
@@ -9,7 +8,7 @@ import { Money } from "@/components/Money";
 import { PageHeader } from "@/components/PageHeader";
 
 export default async function AdminBalances() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session || (session.user as any).role !== "ADMIN") {
     redirect("/");
   }
@@ -23,8 +22,7 @@ export default async function AdminBalances() {
       email: true,
       image: true,
       balance: true,
-      participations: true,
-      transactions: true,
+      _count: { select: { participations: true, transactions: true } },
     },
   });
 

@@ -2,6 +2,10 @@
 
 generator client {
   provider = "prisma-client-js"
+  // Loads relations (include/select of related models) with SQL joins in one
+  // query instead of one query per relation level, which matters when every
+  // query is a long round trip to the database.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

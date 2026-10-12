@@ -1,7 +1,10 @@
 "use server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { recomputeBalances } from "@/lib/balance";
+import { enqueueEmails, processQueueAfterResponse } from "@/lib/queue";
 
 
 const adminGuard = async () => {
@@ -27,133 +30,100 @@ export async function settleMatch(
 ) {
   await adminGuard();
 
-  // Import Prisma for transaction isolation level
-  const { Prisma } = require("@prisma/client");
+  if (participantsData.length === 0) throw new Error("No participants");
+
   const totalHeads = participantsData.reduce(
     (acc, p) => acc + 1 + p.guests,
     0
   );
-  
-  const perHeadShare = Math.round(totalCostCents / totalHeads);
 
-  // Do all DB work atomically first
-  const { match, share, participants } = await prisma.$transaction(
-    async (tx: any) => {
+  const perHeadShare = Math.round(totalCostCents / totalHeads);
+  const affected = participantsData.map((p) => p.userId);
+
+  // Each statement in an interactive transaction is a separate round trip to
+  // the database, so everything here is batched rather than done per player.
+  const { match, participants } = await prisma.$transaction(
+    async (tx) => {
       const m = await tx.match.findUnique({
         where: { id: matchId },
-        include: { participants: true },
+        select: { date: true, location: true },
       });
       if (!m) throw new Error("Match not found");
-      if (participantsData.length === 0) throw new Error("No participants");
 
-      // Calculate total heads (players + guests)
-
-      // Update match
       await tx.match.update({
         where: { id: matchId },
         data: { totalCost: totalCostCents, settled: true },
       });
 
-      // Ensure participant rows exist - use Promise.all for batch operations
-      await Promise.all(
-        participantsData.map((p) =>
-          tx.matchParticipant.upsert({
-            where: { matchId_userId: { matchId, userId: p.userId } },
-            create: { matchId, userId: p.userId, guests: p.guests },
-            update: { guests: p.guests },
-          })
-        )
-      );
+      // Ensure participant rows exist, then set guest counts — one update per
+      // distinct count rather than one upsert per player.
+      await tx.matchParticipant.createMany({
+        data: participantsData.map((p) => ({
+          matchId,
+          userId: p.userId,
+          guests: p.guests,
+        })),
+        skipDuplicates: true,
+      });
+      const byGuests = new Map<number, string[]>();
+      for (const p of participantsData) {
+        byGuests.set(p.guests, [...(byGuests.get(p.guests) ?? []), p.userId]);
+      }
+      for (const [guests, userIds] of byGuests) {
+        await tx.matchParticipant.updateMany({
+          where: { matchId, userId: { in: userIds } },
+          data: { guests },
+        });
+      }
 
-      // Debit participants with their share - use Promise.all for batch operations
-      await Promise.all(
-        participantsData.map((p) => {
-          const userShare = perHeadShare * (1 + p.guests);
-          return tx.transaction.create({
-            data: {
-              userId: p.userId,
-              amount: -userShare,
-              memo: `Share for match ${matchId} (${1 + p.guests} heads)`,
-              kind: "MATCH_PARTICIPANT_DEBIT",
-              matchId,
-            },
-          });
-        })
-      );
-
-      // Refresh cached balances - use Promise.all for batch operations
-      const affected = participantsData.map((p) => p.userId);
-      const balanceUpdates = await Promise.all(
-        affected.map(async (uid) => {
-          const sum = await tx.transaction.aggregate({
-            _sum: { amount: true },
-            where: { userId: uid },
-          });
-          return tx.user.update({
-            where: { id: uid },
-            data: { balance: sum._sum.amount ?? 0 },
-          });
-        })
-      );
-
-      // Fetch emails & names for notifications (outside of the looped writes)
-      const usersWithUpdatedBalance = await tx.user.findMany({
-        where: { id: { in: affected } },
-        select: { id: true, email: true, name: true, balance: true },
+      // Debit participants with their share
+      await tx.transaction.createMany({
+        data: participantsData.map((p) => ({
+          userId: p.userId,
+          amount: -perHeadShare * (1 + p.guests),
+          memo: `Share for match ${matchId} (${1 + p.guests} heads)`,
+          kind: "MATCH_PARTICIPANT_DEBIT" as const,
+          matchId,
+        })),
       });
 
-      return {
-        match: m,
-        share: perHeadShare,
-        participants: usersWithUpdatedBalance,
-      };
+      // Refresh cached balances, getting back emails & names for notifications
+      const users = await recomputeBalances(tx, affected);
+
+      return { match: m, participants: users };
     },
     {
-      maxWait: 100000, // 100s max wait time
-      timeout: 1000000, // 1000s timeout
-      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, // Less strict isolation level
+      maxWait: 10000,
+      timeout: 30000,
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
     }
   );
 
-  // Send emails via queue
-  // True fire-and-forget: don't await, let them run in background
-  const { enqueueEmail } = await import("@/lib/queue");
-  
-  await Promise.all(
-    participants.map(async (user: any) => {
-      if (!user.email) return;
-      
-      const pData = participantsData.find((p) => p.userId === user.id);
-      const userHeads = 1 + (pData?.guests || 0);
-      const userShare = share * userHeads;
+  // Send emails via queue: one insert for everyone, and the actual sending
+  // runs after the response so the admin isn't left waiting on SMTP.
+  await enqueueEmails(
+    participants
+      .filter((user) => user.email)
+      .map((user) => {
+        const pData = participantsData.find((p) => p.userId === user.id);
+        const userHeads = 1 + (pData?.guests || 0);
 
-      await enqueueEmail("MATCH_SETTLED", {
-        to: user.email,
-        playerName: user.name,
-        matchDate: match.date,
-        location: match.location,
-        shareCents: userShare,
-        totalCents: totalCostCents,
-        playerCount: totalHeads,
-        perHeadShare: perHeadShare,
-        guestCount: pData?.guests || 0,
-        updatedBalance: user.balance,
-      });
-    })
+        return {
+          type: "MATCH_SETTLED" as const,
+          payload: {
+            to: user.email,
+            playerName: user.name,
+            matchDate: match.date,
+            location: match.location,
+            shareCents: perHeadShare * userHeads,
+            totalCents: totalCostCents,
+            playerCount: totalHeads,
+            perHeadShare: perHeadShare,
+            guestCount: pData?.guests || 0,
+            updatedBalance: user.balance,
+          },
+        };
+      })
   );
-
-  // Trigger queue processing (fire-and-forget)
-  // We use a fully qualified URL if possible, or relative if on same host (but fetch needs absolute usually in server actions?)
-  // Actually, in server actions, we can just call the function directly if we want, but we want it async/detached.
-  // But since we are in a server action, calling an API route via fetch is a good way to detach.
-  // However, we don't know the base URL easily. 
-  // A better way might be to just not await the processQueue() call if we import it?
-  // But Next.js might kill the lambda if we return.
-  // The safest way in Vercel/Next.js is often just to await it if it's fast, or use a cron/external trigger.
-  // But for now, let's try to just call processQueue() without awaiting it, or await it if we want to ensure it starts.
-  // Given the user wants to speed up the response, we should enqueue (fast) and then maybe trigger processing.
-  // Let's try importing processQueue and calling it without await, but catching errors.
-  
-  const { processQueue } = await import("@/lib/queue");
-  processQueue().catch(err => console.error("Background queue processing failed", err));
+  processQueueAfterResponse();
 }

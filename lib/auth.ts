@@ -1,5 +1,6 @@
+import { cache } from "react";
 import GoogleProvider from "next-auth/providers/google";
-import type { NextAuthOptions } from "next-auth";
+import { getServerSession, type NextAuthOptions } from "next-auth";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { prisma } from "@/lib/db"; // your Prisma singleton
 
@@ -38,3 +39,20 @@ export const authOptions: NextAuthOptions = {
     },
   },
 };
+
+// One session lookup per request: the root layout and the page both need it,
+// and React's cache() lets them share the result instead of decoding twice.
+export const getSession = cache(() => getServerSession(authOptions));
+
+// The DB copy of the signed-in user's role. The JWT's role is only set at
+// sign-in, so anything that gates on role reads it from here; cache() keeps it
+// to one query per request even when / renders the admin page inside itself.
+export const getCurrentUser = cache(async () => {
+  const session = await getSession();
+  const userId = (session?.user as any)?.id as string | undefined;
+  if (!userId) return null;
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, name: true },
+  });
+});

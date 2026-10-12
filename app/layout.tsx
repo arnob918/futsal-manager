@@ -2,8 +2,7 @@ import "./globals.css";
 import { Inter } from "next/font/google";
 import { Toaster } from "@/components/Toaster";
 import Link from "next/link";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import SignInButton from "./signin/sign-in-btn";
 import NextTopLoader from "nextjs-toploader";
 import BottomNav from "@/components/BottomNav";
@@ -61,7 +60,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   const role = (session?.user as any)?.role;
   const image = session?.user?.image;
   const name = session?.user?.name;

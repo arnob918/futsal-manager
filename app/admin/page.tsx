@@ -1,4 +1,3 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -10,7 +9,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { authOptions } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -55,32 +54,24 @@ const ACTIONS = [
 ];
 
 export default async function Admin() {
-  const session = await getServerSession(authOptions);
-  const userId = (session?.user as any)?.id as string;
-
-  if (!userId) {
-    redirect("/");
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true, name: true },
-  });
+  const now = new Date();
+  // The role check and the stats go out together; a non-admin's counts are
+  // simply discarded by the redirect.
+  const [user, totalUsers, upcomingMatches, pendingFunds, toSettle] =
+    await Promise.all([
+      getCurrentUser(),
+      prisma.user.count(),
+      prisma.match.count({ where: { date: { gte: now } } }),
+      prisma.fundRequest.count({ where: { status: "PENDING" } }),
+      prisma.match.count({
+        where: { date: { lt: now }, settled: false },
+      }),
+    ]);
 
   // Redirect non-admin users to homepage
   if (user?.role !== "ADMIN") {
     redirect("/");
   }
-
-  const [totalUsers, upcomingMatches, pendingFunds, toSettle] =
-    await Promise.all([
-      prisma.user.count(),
-      prisma.match.count({ where: { date: { gte: new Date() } } }),
-      prisma.fundRequest.count({ where: { status: "PENDING" } }),
-      prisma.match.count({
-        where: { date: { lt: new Date() }, settled: false },
-      }),
-    ]);
 
   const stats = [
     { icon: Users, label: "Total users", value: totalUsers },

@@ -1,21 +1,15 @@
 import Link from "next/link";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getCurrentUser, getSession } from "@/lib/auth";
 import Dashboard from "./dashboard/page";
 import SignIn from "./signin/page";
-import { prisma } from "@/lib/db";
 import Admin from "./admin/page";
 
 export default async function Home() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session) return <SignIn />;
 
-  const userId = (session.user as any)?.id as string;
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { role: true, name: true },
-  });
+  // Admin renders getCurrentUser() again; cache() makes that the same query.
+  const user = await getCurrentUser();
 
   // If the user is signed in, reuse the dashboard page so the homepage shows the same content.
   if (user?.role === "ADMIN") {

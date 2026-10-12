@@ -2,6 +2,12 @@
 import { prisma } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { recomputeBalances } from "@/lib/balance";
+import {
+  enqueueEmail,
+  enqueueEmails,
+  processQueueAfterResponse,
+} from "@/lib/queue";
 
 
 export async function requestFund(amount: number, note?: string) {
@@ -9,14 +15,15 @@ export async function requestFund(amount: number, note?: string) {
   if (!session) throw new Error("Unauthorized");
   const userId = (session.user as any).id as string;
   
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true },
-  });
-
-  await prisma.fundRequest.create({
-    data: { userId, amount: amount, note },
-  });
+  const [user] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true },
+    }),
+    prisma.fundRequest.create({
+      data: { userId, amount: amount, note },
+    }),
+  ]);
 
   const adminEmailsEnv = process.env.ADMIN_EMAIL_LIST;
   if (adminEmailsEnv) {
@@ -30,21 +37,20 @@ export async function requestFund(amount: number, note?: string) {
     }
 
     if (Array.isArray(adminEmails)) {
-      const { enqueueEmail, processQueue } = await import("@/lib/queue");
-      
-      await Promise.allSettled(
-        adminEmails.map((email) =>
-          enqueueEmail("FUND_REQUEST", {
+      await enqueueEmails(
+        adminEmails.map((email) => ({
+          type: "FUND_REQUEST" as const,
+          payload: {
             to: email,
             requesterName: user?.name || "Unknown User",
             amount,
             note,
-          })
-        )
-      );
-      
+          },
+        }))
+      ).catch(console.error);
+
       // Trigger processing
-      processQueue().catch(console.error);
+      processQueueAfterResponse();
     }
   }
 }
@@ -54,7 +60,7 @@ export async function approveFund(reqId: string) {
   if (!session || (session.user as any).role !== "ADMIN")
     throw new Error("Unauthorized");
   
-  const result = await prisma.$transaction(async (tx: any) => {
+  const result = await prisma.$transaction(async (tx) => {
     const fr = await tx.fundRequest.update({
       where: { id: reqId },
       data: { status: "APPROVED" },
@@ -68,15 +74,8 @@ export async function approveFund(reqId: string) {
         memo: "Fund top-up approved",
       },
     });
-    const sum = await tx.transaction.aggregate({
-      _sum: { amount: true },
-      where: { userId: fr.userId },
-    });
-    const newBalance = sum._sum.amount ?? 0;
-    await tx.user.update({
-      where: { id: fr.userId },
-      data: { balance: newBalance },
-    });
+    const [updated] = await recomputeBalances(tx, [fr.userId]);
+    const newBalance = updated?.balance ?? 0;
     
     return {
       userEmail: fr.user?.email,
@@ -88,14 +87,13 @@ export async function approveFund(reqId: string) {
 
   // Send confirmation email to user
   if (result.userEmail) {
-    const { enqueueEmail, processQueue } = await import("@/lib/queue");
     await enqueueEmail("FUND_APPROVED", {
       to: result.userEmail,
       playerName: result.userName,
       amount: result.amount,
       newBalance: result.newBalance,
     });
-    processQueue().catch(console.error);
+    processQueueAfterResponse();
   }
 }
 

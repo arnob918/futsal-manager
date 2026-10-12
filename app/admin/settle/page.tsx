@@ -3,43 +3,43 @@ import { prisma } from "@/lib/db";
 import { settleMatch } from "@/app/(actions)/matchActions";
 import { revalidatePath } from "next/cache";
 import SettleForm from "./SettleForm";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
 export default async function SettlePage() {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session || (session.user as any).role !== "ADMIN") {
     redirect("/");
   }
   const now = new Date();
 
-  // Only past matches, newest → oldest
-  const matches = await prisma.match.findMany({
-    where: { date: { lt: now }, settled: false },
-    orderBy: { date: "desc" },
-    select: {
-      id: true,
-      date: true,
-      location: true,
-      totalCost: true,
-      settled: true,
-    },
-  });
-
-  // Users + their most recent played match date (if any)
-  const rawUsers = await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      participations: {
-        include: { match: { select: { date: true } } },
-        orderBy: { match: { date: "desc" } },
-        take: 1,
+  const [matches, rawUsers] = await Promise.all([
+    // Only past matches, newest → oldest
+    prisma.match.findMany({
+      where: { date: { lt: now }, settled: false },
+      orderBy: { date: "desc" },
+      select: {
+        id: true,
+        date: true,
+        location: true,
+        totalCost: true,
+        settled: true,
       },
-    },
-  });
+    }),
+    // Users + their most recent played match date (if any)
+    prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        participations: {
+          include: { match: { select: { date: true } } },
+          orderBy: { match: { date: "desc" } },
+          take: 1,
+        },
+      },
+    }),
+  ]);
 
   // Compute lastPlayedAt and sort: recent first, then name
   const users = rawUsers

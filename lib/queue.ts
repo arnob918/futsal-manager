@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import {
   sendMatchSettledEmail,
@@ -21,6 +22,26 @@ export async function enqueueEmail(type: EmailType, payload: any) {
       payload,
     },
   });
+}
+
+export async function enqueueEmails(
+  jobs: { type: EmailType; payload: any }[]
+) {
+  if (jobs.length === 0) return;
+  await prisma.emailQueue.createMany({ data: jobs });
+}
+
+/**
+ * Sends queued emails once the response has gone out. A bare un-awaited
+ * processQueue() can be frozen mid-send when a serverless function returns;
+ * after() keeps the function alive until it finishes.
+ */
+export function processQueueAfterResponse() {
+  after(() =>
+    processQueue().catch((err) =>
+      console.error("Background queue processing failed", err)
+    )
+  );
 }
 
 export async function processQueue() {
