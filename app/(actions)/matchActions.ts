@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getServerSession } from "next-auth";
@@ -21,6 +22,36 @@ export async function createMatch(formData: FormData) {
   // const parsed = z.string().datetime().safeParse(date);
   // if (!parsed.success) throw new Error("Invalid date");
   await prisma.match.create({ data: { date: new Date(date), location } });
+}
+
+export async function deleteMatch(
+  matchId: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  await adminGuard();
+
+  // Settled matches own the debits behind everyone's balance, so only
+  // unsettled ones may go. Checking `settled` in the delete itself means a
+  // match settled in the meantime can't slip through. Participants cascade.
+  const { count } = await prisma.match.deleteMany({
+    where: { id: matchId, settled: false },
+  });
+
+  // Refresh either way: on a miss the list is stale and should drop the row.
+  // The reason is returned rather than thrown because production builds
+  // replace thrown Server Action messages with a generic one.
+  for (const path of [
+    "/admin/matches",
+    "/admin/settle",
+    "/admin",
+    "/matches",
+    "/dashboard",
+  ]) {
+    revalidatePath(path);
+  }
+
+  return count === 0
+    ? { ok: false, error: "This match was already settled or deleted." }
+    : { ok: true };
 }
 
 export async function settleMatch(

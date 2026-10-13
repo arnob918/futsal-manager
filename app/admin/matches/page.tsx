@@ -2,6 +2,7 @@
 import { createMatch } from "@/app/(actions)/matchActions";
 import { revalidatePath } from "next/cache";
 import CreateMatchForm from "./CreateMatchForm";
+import UnsettledMatches from "./UnsettledMatches";
 import { string } from "zod/mini";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -12,6 +13,18 @@ export default async function CreateMatchPage() {
   if (!session || (session.user as any).role !== "ADMIN") {
     redirect("/");
   }
+
+  const unsettled = await prisma.match.findMany({
+    where: { settled: false },
+    orderBy: { date: "desc" },
+    select: {
+      id: true,
+      date: true,
+      location: true,
+      _count: { select: { participants: true } },
+    },
+  });
+
   async function action(formData: FormData) {
     "use server";
     // Your createMatch should read: date (datetime-local) & location
@@ -24,5 +37,17 @@ export default async function CreateMatchPage() {
     return { ok: true };
   }
 
-  return <CreateMatchForm action={action} />;
+  return (
+    <div className="space-y-6">
+      <CreateMatchForm action={action} />
+      <UnsettledMatches
+        matches={unsettled.map((m) => ({
+          id: m.id,
+          date: m.date.toISOString(),
+          location: m.location,
+          participantCount: m._count.participants,
+        }))}
+      />
+    </div>
+  );
 }
