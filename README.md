@@ -69,6 +69,7 @@ Copy `.env.example` to `.env` and fill it in. **Never commit `.env`.**
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes | Google sign-in |
 | `EMAIL_ADDRESS`, `APP_PASSWORD` | For email | Gmail address and app password |
 | `EMAIL_FROM` | For email | Sender shown on emails |
+| `APP_URL` | No | Address used for links in emails; on Vercel it defaults to the production domain |
 | `ADMIN_EMAIL_LIST` | No | Comma-separated addresses notified of top-up requests |
 | `CRON_SECRET` | In production | Protects `/api/queue/process`, which is open if this is unset |
 | `PAYMENT_BKASH_*`, `PAYMENT_BANK_*` | No | Payment details shown to players; unset methods are hidden |

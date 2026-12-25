@@ -1,5 +1,14 @@
 import nodemailer from "nodemailer";
 
+// Base address for links in emails, without a trailing slash. Vercel provides
+// the production domain when APP_URL isn't set.
+const appUrl = (
+  process.env.APP_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000")
+).replace(/\/+$/, "");
+
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
@@ -73,11 +82,11 @@ export async function sendMatchSettledEmail(opts: {
       </div>
       <p style="font-size:16px;">You can view your balance and transactions in your dashboard.</p>
       <div style="text-align:center; margin:25px 0;">
-        <a href="https://futsal.example.com/" style="background-color:#4CAF50; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Visit Dashboard</a>
+        <a href="${appUrl}/" style="background-color:#4CAF50; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Visit Dashboard</a>
       </div>
       <div style="border-top:1px solid #e0e0e0; padding-top:15px; margin-top:20px; text-align:center; color:#757575; font-size:14px;">
         <p>— Penalty Merchants</p>
-        <a href="https://futsal.example.com/" style="color:#4CAF50; text-decoration:none;">futsal.example.com</a>
+        <a href="${appUrl}/" style="color:#4CAF50; text-decoration:none;">${new URL(appUrl).host}</a>
       </div>
     </div>
   `;
@@ -109,11 +118,11 @@ export async function sendNotificationEmail(opts: {
       </div>
       <p style="font-size:16px;">You can view your balance and transactions in your dashboard.</p>
       <div style="text-align:center; margin:25px 0;">
-        <a href="https://futsal.example.com/" style="background-color:#2196F3; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Visit Dashboard</a>
+        <a href="${appUrl}/" style="background-color:#2196F3; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Visit Dashboard</a>
       </div>
       <div style="border-top:1px solid #e0e0e0; padding-top:15px; margin-top:20px; text-align:center; color:#757575; font-size:14px;">
         <p>— Penalty Merchants</p>
-        <a href="https://futsal.example.com/" style="color:#2196F3; text-decoration:none;">futsal.example.com</a>
+        <a href="${appUrl}/" style="color:#2196F3; text-decoration:none;">${new URL(appUrl).host}</a>
       </div>
     </div>
   `;
@@ -146,7 +155,7 @@ export async function sendNegativeBalanceEmail(opts: {
       </div>
       <p style="font-size:16px;">Add money to your balance to avoid any inconvenience.</p>
       <div style="text-align:center; margin:25px 0;">
-        <a href="https://futsal.example.com/" style="background-color:#FF7043; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Check Dashboard</a>
+        <a href="${appUrl}/" style="background-color:#FF7043; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Check Dashboard</a>
       </div>
       <div style="border-top:1px solid #e0e0e0; padding-top:15px; margin-top:20px; text-align:center; color:#757575; font-size:14px;">
         <p>— Penalty Merchants</p>
@@ -191,7 +200,7 @@ export async function sendFundRequestEmail(opts: {
         }
       </div>
       <div style="text-align:center; margin:25px 0;">
-        <a href="https://futsal.example.com/admin/funds" style="background-color:#9C27B0; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Review Request</a>
+        <a href="${appUrl}/admin/funds" style="background-color:#9C27B0; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">Review Request</a>
       </div>
       <div style="border-top:1px solid #e0e0e0; padding-top:15px; margin-top:20px; text-align:center; color:#757575; font-size:14px;">
         <p>— Penalty Merchants</p>
@@ -241,11 +250,11 @@ export async function sendFundApprovedEmail(opts: {
       </div>
       <p style="font-size:16px;">You can view your updated balance and transactions in your dashboard.</p>
       <div style="text-align:center; margin:25px 0;">
-        <a href="https://futsal.example.com/" style="background-color:#4CAF50; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">View Dashboard</a>
+        <a href="${appUrl}/" style="background-color:#4CAF50; color:white; padding:10px 20px; text-decoration:none; border-radius:5px; font-weight:bold;">View Dashboard</a>
       </div>
       <div style="border-top:1px solid #e0e0e0; padding-top:15px; margin-top:20px; text-align:center; color:#757575; font-size:14px;">
         <p>— Penalty Merchants</p>
-        <a href="https://futsal.example.com/" style="color:#4CAF50; text-decoration:none;">futsal.example.com</a>
+        <a href="${appUrl}/" style="color:#4CAF50; text-decoration:none;">${new URL(appUrl).host}</a>
       </div>
     </div>
   `;
