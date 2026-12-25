@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import CreateMatchForm from "./CreateMatchForm";
 import UnsettledMatches from "./UnsettledMatches";
 import { string } from "zod/mini";
-import { getSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 
 export default async function CreateMatchPage() {
-  const session = await getSession();
-  if (!session || (session.user as any).role !== "ADMIN") {
+  const user = await getCurrentUser();
+  if (user?.role !== "ADMIN") {
     redirect("/");
   }
 

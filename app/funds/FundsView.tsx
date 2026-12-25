@@ -42,8 +42,8 @@ const formSchema = z.object({
   amount: z
     .string()
     .min(1, "Enter an amount.")
-    .refine((v) => Number.isFinite(Number(v)) && Number(v) > 0, {
-      message: "Must be a positive amount.",
+    .refine((v) => Number.isInteger(Number(v)) && Number(v) > 0, {
+      message: "Must be a whole number above zero.",
     }),
   channel: z.string().min(1, "Select a payment method."),
   userNote: z.string().optional(),
@@ -118,15 +118,15 @@ export default function FundsView({
                       <FormControl>
                         <Input
                           type="number"
-                          inputMode="decimal"
-                          step="0.01"
-                          min="0.01"
+                          inputMode="numeric"
+                          step="1"
+                          min="1"
                           placeholder="e.g. 1500"
                           {...field}
                         />
                       </FormControl>
                       <FormDescription>
-                        Must be a positive amount.
+                        Whole taka only.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

@@ -1,7 +1,7 @@
 "use server";
 import { prisma } from "@/lib/db";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { authOptions, requireAdmin } from "@/lib/auth";
 import { approvePendingRequest, rejectPendingRequest } from "@/lib/fundRequests";
 import {
   enqueueEmail,
@@ -56,27 +56,24 @@ export async function requestFund(amount: number, note?: string) {
 }
 
 export async function approveFund(reqId: string) {
-  const session = await getServerSession(authOptions);
-  if (!session || (session.user as any).role !== "ADMIN")
-    throw new Error("Unauthorized");
+  await requireAdmin();
   
   const result = await approvePendingRequest(prisma, reqId);
 
   // Send confirmation email to user
   if (result.userEmail) {
+    // The credit is already saved, so a queue failure mustn't report an error.
     await enqueueEmail("FUND_APPROVED", {
       to: result.userEmail,
       playerName: result.userName,
       amount: result.amount,
       newBalance: result.newBalance,
-    });
+    }).catch((err) => console.error("Couldn't queue the approval email", err));
     processQueueAfterResponse();
   }
 }
 
 export async function rejectFund(reqId: string) {
-  const session = await getServerSession(authOptions);
-  if (!session || (session.user as any).role !== "ADMIN")
-    throw new Error("Unauthorized");
+  await requireAdmin();
   await rejectPendingRequest(prisma, reqId);
 }

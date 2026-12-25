@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import ActionButtons from "./ActionButtons";
-import { getSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getInitials, prettyDateTime } from "@/lib/format";
 import { Money } from "@/components/Money";
@@ -10,8 +10,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default async function AdminFunds() {
-  const session = await getSession();
-  if (!session || (session.user as any).role !== "ADMIN") {
+  const user = await getCurrentUser();
+  if (user?.role !== "ADMIN") {
     redirect("/");
   }
 

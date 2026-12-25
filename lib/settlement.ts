@@ -1,5 +1,5 @@
-import { Prisma, type PrismaClient } from "@prisma/client";
-import { recomputeBalances } from "@/lib/balance";
+import type { PrismaClient } from "@prisma/client";
+import { BALANCE_TX_OPTIONS, recomputeBalances } from "@/lib/balance";
 
 export type ParticipantInput = { userId: string; guests: number };
 
@@ -87,10 +87,6 @@ export function settleMatchOnce(
 
       return { match, users };
     },
-    {
-      maxWait: 10000,
-      timeout: 30000,
-      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-    },
+    BALANCE_TX_OPTIONS,
   );
 }

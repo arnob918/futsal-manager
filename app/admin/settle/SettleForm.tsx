@@ -142,6 +142,8 @@ export default function SettleForm({
       cleanFormData.set("matchId", matchId);
 
       const res = await action(cleanFormData);
+      // Either way this match is gone from the list; make the admin pick the next
+      setMatchId("");
       if (!res.ok) {
         toast.error("Couldn't settle the match", { description: res.error });
         router.refresh();

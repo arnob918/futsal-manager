@@ -6,13 +6,8 @@ import {
   rejectPendingRequest,
 } from "@/lib/fundRequests";
 import { settleMatchOnce } from "@/lib/settlement";
+import { url } from "./testDatabase";
 
-const url = process.env.TEST_DATABASE_URL;
-
-// These tests delete every row, so only ever run them on a local database.
-if (url && !["localhost", "127.0.0.1"].includes(new URL(url).hostname)) {
-  throw new Error("TEST_DATABASE_URL must point to a local database.");
-}
 
 describe.skipIf(!url)("money operations", () => {
   const db = new PrismaClient({ datasourceUrl: url ?? "postgresql://unused" });
@@ -115,6 +110,23 @@ describe.skipIf(!url)("money operations", () => {
       await Promise.all(ids.map((id) => approvePendingRequest(db, id)));
       expect(await balance("a")).toBe(400);
     });
+
+    it("waits for a slow settlement instead of timing out", async () => {
+      let locked!: () => void;
+      const hasLock = new Promise<void>((resolve) => (locked = resolve));
+      const slow = db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = 'a' FOR NO KEY UPDATE`;
+          locked();
+          await new Promise((resolve) => setTimeout(resolve, 6000));
+        },
+        { timeout: 15000 },
+      );
+      await hasLock;
+      await approvePendingRequest(db, "f");
+      await slow;
+      expect(await balance("a")).toBe(500);
+    }, 20000);
 
     it("can't reject an approved request", async () => {
       await approvePendingRequest(db, "f");

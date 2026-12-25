@@ -1,4 +1,14 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+
+/**
+ * Options for every transaction that calls recomputeBalances. It can wait on
+ * another one's row locks, so Prisma's default 5s timeout is too short.
+ */
+export const BALANCE_TX_OPTIONS = {
+  maxWait: 10000,
+  timeout: 30000,
+  isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+};
 
 /**
  * Re-derives each user's cached balance from their full transaction history

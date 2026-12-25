@@ -1,21 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { settleMatchOnce, splitCost } from "@/lib/settlement";
 import { enqueueEmails, processQueueAfterResponse } from "@/lib/queue";
 
 
-const adminGuard = async () => {
-  const session = await getServerSession(authOptions);
-  if (!session || (session.user as any).role !== "ADMIN")
-    throw new Error("Unauthorized");
-  return session;
-};
-
 export async function createMatch(formData: FormData) {
-  await adminGuard();
+  await requireAdmin();
   const date = formData.get("date") as string; // ISO
   const location = (formData.get("location") as string) || null;
   // const parsed = z.string().datetime().safeParse(date);
@@ -26,7 +18,7 @@ export async function createMatch(formData: FormData) {
 export async function deleteMatch(
   matchId: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  await adminGuard();
+  await requireAdmin();
 
   // Settled matches own the debits behind everyone's balance, so only
   // unsettled ones may go. Checking `settled` in the delete itself means a
@@ -58,7 +50,7 @@ export async function settleMatch(
   totalCostCents: number,
   participantsData: { userId: string; guests: number }[]
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  await adminGuard();
+  await requireAdmin();
 
   if (participantsData.length === 0) throw new Error("No participants");
 
@@ -78,7 +70,8 @@ export async function settleMatch(
   const { match, users } = result;
 
   // Send emails via queue: one insert for everyone, and the actual sending
-  // runs after the response so the admin isn't left waiting on SMTP.
+  // runs after the response so the admin isn't left waiting on SMTP. The
+  // charges are already saved, so a queue failure mustn't report an error.
   await enqueueEmails(
     users
       .filter((user) => user.email)
@@ -102,7 +95,7 @@ export async function settleMatch(
           },
         };
       })
-  );
+  ).catch((err) => console.error("Couldn't queue settlement emails", err));
   processQueueAfterResponse();
 
   return { ok: true };

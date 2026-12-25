@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { recomputeBalances } from "@/lib/balance";
+import { BALANCE_TX_OPTIONS, recomputeBalances } from "@/lib/balance";
 
 /** The request was already approved or rejected, or doesn't exist. */
 export class FundRequestHandledError extends Error {
@@ -41,7 +41,7 @@ export function approvePendingRequest(db: PrismaClient, id: string) {
       amount: request.amount,
       newBalance: updated?.balance ?? 0,
     };
-  });
+  }, BALANCE_TX_OPTIONS);
 }
 
 /** Rejects a pending request. */

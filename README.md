@@ -43,13 +43,14 @@ CSS 4 with shadcn/ui.
 - **Settling a match is batched.** Rows are written in bulk and all balances are updated in one SQL
   statement, because each query is a network round trip to the database.
 - **Emails go through a database queue.** Jobs are stored in `EmailQueue` and sent after the response
-  using Next.js `after()`, so admins don't wait on SMTP. A failed job is retried up to three
-  attempts (`lib/queue.ts`).
+  using Next.js `after()`, so admins don't wait on SMTP. Each run sends
+  everything that is due. Failed or interrupted jobs are picked up by a later run, up to three
+  attempts in total (`lib/queue.ts`).
 - **The service worker is versioned per deploy**, so installed apps pick up new releases.
 
 ## Getting started
 
-You need Node.js 20+, pnpm, a PostgreSQL database and a Google OAuth client.
+You need Node.js 22.13+, pnpm 11, a PostgreSQL database and a Google OAuth client.
 
 ```bash
 git clone https://github.com/arnob918/futsal-manager.git
@@ -134,8 +135,9 @@ tests/           unit and database tests
 ## Deployment
 
 The app runs on Vercel. Set the same environment variables there and run `pnpm migrate:deploy`
-against the production database. To retry emails that failed, call `/api/queue/process` on a schedule
-with the header `Authorization: Bearer <CRON_SECRET>`.
+against the production database. Failed or interrupted emails are only
+retried the next time the queue runs, so call `/api/queue/process` on a schedule with the header
+`Authorization: Bearer <CRON_SECRET>`.
 
 ## License
 
