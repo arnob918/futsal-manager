@@ -1,7 +1,6 @@
 "use server";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 
@@ -10,10 +9,9 @@ export async function sendEmailAction(data: {
   subject: string;
   message: string;
 }) {
-  const session = await getServerSession(authOptions);
-  const user = session?.user as any;
+  const user = await getCurrentUser();
 
-  if (!user || user.role !== "ADMIN") {
+  if (user?.role !== "ADMIN") {
     return { success: false, error: "Unauthorized" };
   }
 
@@ -64,10 +62,9 @@ export async function sendEmailAction(data: {
 }
 
 export async function sendNegativeBalanceEmailAction(userIds: string[]) {
-  const session = await getServerSession(authOptions);
-  const user = session?.user as any;
+  const user = await getCurrentUser();
 
-  if (!user || user.role !== "ADMIN") {
+  if (user?.role !== "ADMIN") {
     return { success: false, error: "Unauthorized" };
   }
 

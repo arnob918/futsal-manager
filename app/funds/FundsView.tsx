@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { PaymentDetails } from "./PaymentDetails";
 import { PageHeader } from "@/components/PageHeader";
+import type { PaymentMethods } from "@/lib/payment";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -41,8 +42,8 @@ const formSchema = z.object({
   amount: z
     .string()
     .min(1, "Enter an amount.")
-    .refine((v) => Number.isFinite(Number(v)) && Number(v) > 0, {
-      message: "Must be a positive amount.",
+    .refine((v) => Number.isInteger(Number(v)) && Number(v) > 0, {
+      message: "Must be a whole number above zero.",
     }),
   channel: z.string().min(1, "Select a payment method."),
   userNote: z.string().optional(),
@@ -55,11 +56,13 @@ export default function FundsView({
   initialRequests,
   initialTransactions,
   channels,
+  paymentMethods,
 }: {
   action: (formData: FormData) => Promise<{ ok: boolean } | void>;
   initialRequests: FundRequest[];
   initialTransactions: Transaction[];
   channels: string[];
+  paymentMethods: PaymentMethods;
 }) {
   const router = useRouter();
   const form = useForm<FormValues>({
@@ -115,15 +118,15 @@ export default function FundsView({
                       <FormControl>
                         <Input
                           type="number"
-                          inputMode="decimal"
-                          step="0.01"
-                          min="0.01"
+                          inputMode="numeric"
+                          step="1"
+                          min="1"
                           placeholder="e.g. 1500"
                           {...field}
                         />
                       </FormControl>
                       <FormDescription>
-                        Must be a positive amount.
+                        Whole taka only.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -194,7 +197,7 @@ export default function FundsView({
           </CardContent>
         </Card>
 
-        <PaymentDetails />
+        <PaymentDetails methods={paymentMethods} />
       </div>
 
       <Card>

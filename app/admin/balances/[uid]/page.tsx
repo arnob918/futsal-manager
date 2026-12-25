@@ -1,12 +1,12 @@
 // app/(dashboard)/funds/page.tsx
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import FundsView from "./FundsView";
 
 export default async function Funds({ params }: { params: { uid: string } }) {
-  const session = await getSession();
-  if (!session || (session.user as any).role !== "ADMIN") {
+  const admin = await getCurrentUser();
+  if (admin?.role !== "ADMIN") {
     redirect("/");
   }
   // Prefer UID from route params for this admin route. Fall back to session user id if missing.

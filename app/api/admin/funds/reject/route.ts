@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { rejectFund } from "@/app/(actions)/fundActions";
+import { FundRequestHandledError } from "@/lib/fundRequests";
 
 export async function POST(req: Request) {
   try {
@@ -13,6 +14,12 @@ export async function POST(req: Request) {
     await rejectFund(id);
     return NextResponse.json({ ok: true });
   } catch (err: any) {
+    if (err instanceof FundRequestHandledError) {
+      return NextResponse.json(
+        { ok: false, error: err.message },
+        { status: 409 }
+      );
+    }
     console.error(err);
     return NextResponse.json(
       { ok: false, error: err?.message ?? "error" },

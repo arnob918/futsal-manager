@@ -56,3 +56,9 @@ export const getCurrentUser = cache(async () => {
     select: { id: true, role: true, name: true },
   });
 });
+
+/** Throws unless the signed-in user is currently an admin. */
+export async function requireAdmin() {
+  const user = await getCurrentUser();
+  if (user?.role !== "ADMIN") throw new Error("Unauthorized");
+}

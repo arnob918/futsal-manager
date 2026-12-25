@@ -2,6 +2,7 @@
 import { requestFund } from "@/app/(actions)/fundActions";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getPaymentMethods } from "@/lib/payment";
 import FundsView from "./FundsView";
 import { revalidatePath } from "next/cache";
 
@@ -52,8 +53,8 @@ export default async function Funds() {
     const channel = String(formData.get("channel"));
     const userNoteRaw = (formData.get("userNote") as string) || "";
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new Error("Please enter a valid positive amount.");
+    if (!Number.isInteger(amount) || amount <= 0) {
+      throw new Error("Please enter a whole amount above zero.");
     }
     if (!CHANNELS.includes(channel as any)) {
       throw new Error("Please select a valid payment method.");
@@ -74,6 +75,7 @@ export default async function Funds() {
       initialRequests={initialRequests}
       initialTransactions={initialTransactions}
       channels={[...CHANNELS]}
+      paymentMethods={getPaymentMethods()}
     />
   );
 }

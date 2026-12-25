@@ -1,3 +1,4 @@
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import {
@@ -44,43 +45,64 @@ export function processQueueAfterResponse() {
   );
 }
 
-export async function processQueue() {
-  // Fetch pending jobs
-  // We process one by one or in small batches to avoid timeout
-  const jobs = await prisma.emailQueue.findMany({
-    where: {
-      status: "PENDING",
-      attempts: { lt: 3 }, // Max 3 attempts
-    },
-    orderBy: { createdAt: "asc" },
-    take: 5,
-  });
+const MAX_ATTEMPTS = 3;
+// Longer than a send can take, so a job this old belongs to a run that died.
+const STALE_AFTER_MS = 15 * 60 * 1000;
 
-  for (const job of jobs) {
+/**
+ * Sends every job that is due, trying each at most once per run. Overlapping
+ * runs are safe: a job is only sent by the run that claims it.
+ */
+export async function processQueue(
+  db: PrismaClient = prisma,
+  send: (type: EmailType, payload: any) => Promise<void> = sendEmailByType
+) {
+  const startedAt = new Date();
+  const due: Prisma.EmailQueueWhereInput = {
+    attempts: { lt: MAX_ATTEMPTS },
+    OR: [
+      { status: "PENDING", lastAttempt: null },
+      // Skips jobs that already failed during this run
+      { status: "PENDING", lastAttempt: { lt: startedAt } },
+      {
+        status: "PROCESSING",
+        lastAttempt: { lt: new Date(startedAt.getTime() - STALE_AFTER_MS) },
+      },
+    ],
+  };
+
+  while (true) {
+    const job = await db.emailQueue.findFirst({
+      where: due,
+      orderBy: { createdAt: "asc" },
+    });
+    if (!job) return;
+
+    // Claim it, re-checking that it's still due in case another run got there
+    // first. Counting the attempt here means one that crashes counts too.
+    const { count } = await db.emailQueue.updateMany({
+      where: { id: job.id, ...due },
+      data: {
+        status: "PROCESSING",
+        lastAttempt: new Date(),
+        attempts: { increment: 1 },
+      },
+    });
+    if (count === 0) continue;
+
     try {
-      // Mark as processing
-      await prisma.emailQueue.update({
-        where: { id: job.id },
-        data: { status: "PROCESSING", lastAttempt: new Date() },
-      });
-
-      // Execute
-      await sendEmailByType(job.type as EmailType, job.payload);
-
-      // Mark as completed
-      await prisma.emailQueue.update({
+      await send(job.type as EmailType, job.payload);
+      await db.emailQueue.update({
         where: { id: job.id },
         data: { status: "COMPLETED" },
       });
     } catch (error: any) {
       console.error(`Failed to process email job ${job.id}:`, error);
-      // Mark as failed or pending for retry
-      await prisma.emailQueue.update({
+      await db.emailQueue.update({
         where: { id: job.id },
         data: {
-          status: "PENDING", // Retry
-          attempts: { increment: 1 },
-          error: error.message || "Unknown error",
+          status: "PENDING", // Retried by a later run
+          error: error?.message || "Unknown error",
         },
       });
     }

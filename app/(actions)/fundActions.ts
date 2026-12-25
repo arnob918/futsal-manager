@@ -1,8 +1,8 @@
 "use server";
 import { prisma } from "@/lib/db";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { recomputeBalances } from "@/lib/balance";
+import { authOptions, requireAdmin } from "@/lib/auth";
+import { approvePendingRequest, rejectPendingRequest } from "@/lib/fundRequests";
 import {
   enqueueEmail,
   enqueueEmails,
@@ -56,53 +56,24 @@ export async function requestFund(amount: number, note?: string) {
 }
 
 export async function approveFund(reqId: string) {
-  const session = await getServerSession(authOptions);
-  if (!session || (session.user as any).role !== "ADMIN")
-    throw new Error("Unauthorized");
+  await requireAdmin();
   
-  const result = await prisma.$transaction(async (tx) => {
-    const fr = await tx.fundRequest.update({
-      where: { id: reqId },
-      data: { status: "APPROVED" },
-      include: { user: { select: { email: true, name: true } } },
-    });
-    await tx.transaction.create({
-      data: {
-        userId: fr.userId,
-        amount: fr.amount,
-        kind: "FUND_TOPUP",
-        memo: "Fund top-up approved",
-      },
-    });
-    const [updated] = await recomputeBalances(tx, [fr.userId]);
-    const newBalance = updated?.balance ?? 0;
-    
-    return {
-      userEmail: fr.user?.email,
-      userName: fr.user?.name,
-      amount: Number(fr.amount),
-      newBalance: Number(newBalance),
-    };
-  });
+  const result = await approvePendingRequest(prisma, reqId);
 
   // Send confirmation email to user
   if (result.userEmail) {
+    // The credit is already saved, so a queue failure mustn't report an error.
     await enqueueEmail("FUND_APPROVED", {
       to: result.userEmail,
       playerName: result.userName,
       amount: result.amount,
       newBalance: result.newBalance,
-    });
+    }).catch((err) => console.error("Couldn't queue the approval email", err));
     processQueueAfterResponse();
   }
 }
 
 export async function rejectFund(reqId: string) {
-  const session = await getServerSession(authOptions);
-  if (!session || (session.user as any).role !== "ADMIN")
-    throw new Error("Unauthorized");
-  await prisma.fundRequest.update({
-    where: { id: reqId },
-    data: { status: "REJECTED" },
-  });
+  await requireAdmin();
+  await rejectPendingRequest(prisma, reqId);
 }
