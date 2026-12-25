@@ -26,7 +26,7 @@ export default withAuth({
       }
 
       // Only these sections require auth
-      const protectedPrefixes = ["/dashboard", "/funds", "/admin"];
+      const protectedPrefixes = ["/dashboard", "/funds", "/matches", "/admin"];
       const needsAuth = protectedPrefixes.some((p) => pathname.startsWith(p));
 
       return needsAuth ? !!token : true;
