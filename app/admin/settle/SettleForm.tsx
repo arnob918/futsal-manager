@@ -41,7 +41,7 @@ export default function SettleForm({
   matches,
   users,
 }: {
-  action: (formData: FormData) => Promise<{ ok: boolean } | void>;
+  action: (formData: FormData) => Promise<{ ok: boolean; error?: string }>;
   matches: Match[];
   users: UserRow[];
 }) {
@@ -142,7 +142,10 @@ export default function SettleForm({
       cleanFormData.set("matchId", matchId);
 
       const res = await action(cleanFormData);
-      if (!res || (res as any).ok) {
+      if (!res.ok) {
+        toast.error("Couldn't settle the match", { description: res.error });
+        router.refresh();
+      } else {
         toast.success("Match settled", {
           description: "Balances have been updated.",
         });

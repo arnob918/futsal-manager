@@ -78,9 +78,10 @@ export default async function SettlePage() {
     // Round to whole BDT per your schema (totalCost is Int)
     const total = Math.round(totalBDT);
 
-    await settleMatch(matchId, total, participants);
+    const result = await settleMatch(matchId, total, participants);
     revalidatePath("/matches");
-    return { ok: true };
+    revalidatePath("/admin/settle");
+    return result;
   }
 
   // Serialize dates for client

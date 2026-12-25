@@ -22,6 +22,11 @@ export default function ActionButtons({ id }: { id: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
+      if (res.status === 409) {
+        toast.error("This request was already handled");
+        router.refresh();
+        return;
+      }
       if (!res.ok) throw new Error("Request failed");
       // Refresh the current route so server components re-run and reflect changes
       router.refresh();
