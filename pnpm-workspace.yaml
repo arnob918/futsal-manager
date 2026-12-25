@@ -3,6 +3,7 @@ allowBuilds:
   '@prisma/engines': true
   '@tailwindcss/oxide': true
   bcrypt: true
+  esbuild: true
   prisma: true
   sharp: true
   unrs-resolver: true
@@ -11,6 +12,7 @@ onlyBuiltDependencies:
   - "@prisma/engines"
   - "@tailwindcss/oxide"
   - bcrypt
+  - esbuild
   - prisma
   - sharp
   - unrs-resolver
