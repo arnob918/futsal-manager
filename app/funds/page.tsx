@@ -2,6 +2,7 @@
 import { requestFund } from "@/app/(actions)/fundActions";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getPaymentMethods } from "@/lib/payment";
 import FundsView from "./FundsView";
 import { revalidatePath } from "next/cache";
 
@@ -74,6 +75,7 @@ export default async function Funds() {
       initialRequests={initialRequests}
       initialTransactions={initialTransactions}
       channels={[...CHANNELS]}
+      paymentMethods={getPaymentMethods()}
     />
   );
 }

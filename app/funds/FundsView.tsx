@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { PaymentDetails } from "./PaymentDetails";
 import { PageHeader } from "@/components/PageHeader";
+import type { PaymentMethods } from "@/lib/payment";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -55,11 +56,13 @@ export default function FundsView({
   initialRequests,
   initialTransactions,
   channels,
+  paymentMethods,
 }: {
   action: (formData: FormData) => Promise<{ ok: boolean } | void>;
   initialRequests: FundRequest[];
   initialTransactions: Transaction[];
   channels: string[];
+  paymentMethods: PaymentMethods;
 }) {
   const router = useRouter();
   const form = useForm<FormValues>({
@@ -194,7 +197,7 @@ export default function FundsView({
           </CardContent>
         </Card>
 
-        <PaymentDetails />
+        <PaymentDetails methods={paymentMethods} />
       </div>
 
       <Card>
