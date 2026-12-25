@@ -66,6 +66,16 @@ describe.skipIf(!url)("money operations", () => {
       expect(await db.transaction.count()).toBe(2);
     });
 
+    it("adds up two matches settled together", async () => {
+      await db.match.create({ data: { id: "m2", date: new Date() } });
+      await Promise.all([
+        settleMatchOnce(db, "m", 900, players),
+        settleMatchOnce(db, "m2", 300, [...players].reverse()),
+      ]);
+      expect(await balance("a")).toBe(-800);
+      expect(await balance("b")).toBe(-400);
+    });
+
     it("returns null for a match that doesn't exist", async () => {
       expect(await settleMatchOnce(db, "nope", 900, players)).toBeNull();
       expect(await db.transaction.count()).toBe(0);
@@ -95,6 +105,15 @@ describe.skipIf(!url)("money operations", () => {
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       expect(await balance("a")).toBe(500);
       expect(await db.transaction.count()).toBe(1);
+    });
+
+    it("adds up different top-ups approved together", async () => {
+      const ids = ["f1", "f2", "f3", "f4"];
+      await db.fundRequest.createMany({
+        data: ids.map((id) => ({ id, userId: "a", amount: 100 })),
+      });
+      await Promise.all(ids.map((id) => approvePendingRequest(db, id)));
+      expect(await balance("a")).toBe(400);
     });
 
     it("can't reject an approved request", async () => {
